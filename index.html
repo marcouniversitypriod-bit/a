@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>A-Level Page Tracker</title>
+<meta name="description" content="A plain black and white A-level page tracker for maths, chemistry and physics.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tracker">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#fff;--fg:#000;--dim:#555;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--fg:#eee;--dim:#aaa}}
+:root[data-theme="dark"]{--bg:#000;--fg:#eee;--dim:#aaa}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 Arial,Helvetica,sans-serif}
+main{max-width:680px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:20px;margin:0 0 4px}
+h2{font-size:16px;margin:26px 0 8px;padding-bottom:3px;border-bottom:1px solid var(--fg)}
+.dim{color:var(--dim)}
+.small{font-size:13px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:right;padding:3px 6px;border-bottom:1px solid var(--dim);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th{font-weight:700;border-bottom:1px solid var(--fg)}
+tr.tot td{font-weight:700;border-bottom:1px solid var(--fg)}
+.sc{overflow-x:auto}
+input,button,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--fg);border-radius:0;padding:3px 6px}
+input:focus,button:focus-visible,textarea:focus{outline:2px solid var(--fg);outline-offset:1px}
+button{cursor:pointer}
+button:hover:not(:disabled){background:var(--fg);color:var(--bg)}
+button:disabled{opacity:.4;cursor:default}
+td button{padding:0 6px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+textarea{width:100%;font:12px/1.4 "Courier New",Courier,monospace;margin-top:8px}
+#msg,#bmsg{min-height:1.5em;margin:6px 0 0}
+#ef input{width:100%;min-width:56px}
+#ef td,#ef th{padding-left:4px;padding-right:4px}
+#ef td:first-child,#ef th:first-child{padding-left:0}
+.p{margin:0 0 14px}
+.bar{height:12px;border:1px solid var(--fg);margin:3px 0}
+.bar div{height:100%;background:var(--fg)}
+.wk{display:flex;align-items:center;gap:8px;margin:8px 0 2px}
+.wk span{flex:1;text-align:center;font-weight:700}
+.wk button{padding:2px 18px;font-size:18px;line-height:1.2}
+#chart{position:relative}
+#chart svg{display:block;max-width:100%;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+#chart text{font:11px Arial,Helvetica,sans-serif;fill:var(--dim)}
+#chart text.st{fill:var(--fg)}
+#chart .halo{stroke:var(--bg);stroke-width:3px;paint-order:stroke;stroke-linejoin:round}
+#chart .grid{stroke:var(--dim);stroke-opacity:.3;stroke-width:1}
+#chart .axis{stroke:var(--dim);stroke-opacity:.7;stroke-width:1}
+#chart .ln{stroke:var(--fg);stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#chart .pt{fill:var(--fg);stroke:var(--bg);stroke-width:2}
+#chart .pt0{fill:var(--bg);stroke:var(--fg);stroke-width:2}
+#chart .hit{fill:transparent;outline:none}
+#chart .hit:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}
+#tip{position:absolute;left:0;top:0;pointer-events:none;border:1px solid var(--fg);background:var(--bg);padding:4px 8px;font-size:13px;line-height:1.35;white-space:nowrap;z-index:2}
+#tip b{display:block;font-size:15px}
+#tip span{display:block;color:var(--dim)}
+</style>
+</head>
+<body>
+<main>
+<h1>A-Level Page Tracker</h1>
+
+<h2>Status</h2>
+<table id="stats"></table>
+<p class="dim small" id="sav" style="margin:8px 0 0"></p>
+<noscript><p>This page needs JavaScript switched on.</p></noscript>
+
+<h2>Log pages</h2>
+<table id="ef" style="margin-top:8px"><tr><th>Subject</th><th>Pages</th><th>Paper Qs</th></tr>
+<tr><td>Maths</td><td><input type="number" id="p_M" aria-label="Maths pages" min="0" step="1" inputmode="numeric"></td><td><input type="number" id="q_M" aria-label="Maths questions" min="0" step="1" inputmode="numeric"></td></tr>
+<tr><td>Chemistry</td><td><input type="number" id="p_C" aria-label="Chemistry pages" min="0" step="1" inputmode="numeric"></td><td><input type="number" id="q_C" aria-label="Chemistry questions" min="0" step="1" inputmode="numeric"></td></tr>
+<tr><td>Physics</td><td><input type="number" id="p_P" aria-label="Physics pages" min="0" step="1" inputmode="numeric"></td><td><input type="number" id="q_P" aria-label="Physics questions" min="0" step="1" inputmode="numeric"></td></tr></table>
+<p class="dim small" style="margin:6px 0 0">Fill in only the subjects you studied. Entries are saved under today's date.</p>
+<button id="add" style="margin-top:6px">Record entry</button>
+<p id="msg" role="status"></p>
+
+<h2>Syllabus progress</h2>
+<div id="prog"></div>
+
+<h2>Graph</h2>
+<div class="wk"><button id="wp" aria-label="Previous week">&larr;</button><span id="wl" aria-live="polite"></span><button id="wn" aria-label="Next week">&rarr;</button></div>
+<p class="dim small" id="gcap" style="margin:0 0 4px"></p>
+<div id="chart"><svg id="gsvg" role="group"></svg><div id="tip" hidden></div></div>
+
+<h2>Pages done, all days</h2>
+<div class="sc" id="tbl"></div>
+
+<h2>Entries</h2>
+<div class="sc" id="log"></div>
+
+<h2>Backup</h2>
+<p class="small" id="bnd" hidden style="margin:0 0 6px">Your progress is saved as a file on your PC every time you record something: <b>data\tracker-data.json</b> inside the tracker folder, with a daily copy kept in <b>data\backups</b>. The browser also keeps its own copy. You can download a backup file below as well.</p>
+<p class="small" id="bn1" style="margin:0 0 6px">Your records are saved on this device automatically, in two places inside the browser. Clearing the browser's site data, or using a private window, erases them, so now and then press Download backup and keep the file somewhere safe (Files, iCloud, email to yourself). To restore, press Restore from file.</p>
+<p class="small" id="bn2" style="margin:0 0 6px">On iPhone or iPad, Safari can clear storage for a site you have not opened for a week. Add this page to your Home Screen (Share, then Add to Home Screen) and open it from there: Home Screen apps are exempt. The Home Screen app keeps its own separate records, so do this before you start logging, or move your records across with a backup.</p>
+<div class="row" style="margin-top:0">
+<button id="bdl">Download backup</button>
+<button id="bfbtn">Restore from file</button>
+<button id="bshow">Show backup as text</button>
+<button id="brest">Restore from text</button>
+</div>
+<input type="file" id="bfile" hidden accept=".json,.txt,application/json,text/plain">
+<textarea id="bk" rows="5" aria-label="Backup text" spellcheck="false"></textarea>
+<p id="bmsg" role="status"></p>
+
+<h2>Key dates</h2>
+<p id="examdate" style="margin:0"></p>
+</main>
+
+<script>
+(function(){
+var KEY="alevel-tracker-v1";
+var IDB_NAME="alevel-tracker",IDB_STORE="kv",IDB_KEY="state";
+var OK=true,idbOK=true,persisted=false,lastSaved=null,ready=false;
+/* On a PC the page is served by Start Tracker.bat from http://localhost. Then progress is also kept in a file on disk. */
+var CAN_SRV=location.protocol==="http:"&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+var disk={on:false,busy:false,dirty:false,ok:null,last:null,baseT:0,timer:null};
+var SUBJ={M:{n:"Maths",t:226},C:{n:"Chemistry",t:224},P:{n:"Physics",t:208}};
+/* Starting records, added once, the very first time the page opens with nothing saved. */
+var SEED_SUBJECT="C";
+var SEED=[
+  {id:"seed-20261212",d:"2026-12-12",s:SEED_SUBJECT,p:20,q:0},
+  {id:"seed-20261214",d:"2026-12-14",s:SEED_SUBJECT,p:6,q:0}
+];
+var S={exam:"2027-05-20",content:"2027-03-25",entries:[],stash:[],seeded:false,t:0};
+
+function $(i){return document.getElementById(i)}
+function z2(n){return n<10?"0"+n:""+n}
+function iso(d){return d.getFullYear()+"-"+z2(d.getMonth()+1)+"-"+z2(d.getDate())}
+function today(){return iso(new Date())}
+var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function pd(s){var a=s.split("-");return new Date(+a[0],+a[1]-1,+a[2])}
+function fmt(s){var d=pd(s);return d.getDate()+" "+MON[d.getMonth()]+" "+d.getFullYear()}
+function c(x){return x?x:"-"}
+function num(v){var x=parseFloat(v);return isFinite(x)&&x>0?x:0}
+function row(a,cls){return "<tr"+(cls?' class="'+cls+'"':"")+">"+a.map(function(x){return "<td>"+x+"</td>"}).join("")+"</tr>"}
+
+/* ---------- cleaning (anything from storage or a backup is untrusted).
+   Hours are NEVER thrown away: every extra field on an entry (h, hours, anything) is carried through
+   storage and backups untouched. Entries that cannot be read go into S.stash and are
+   written back and backed up as they are, never deleted. ---------- */
+var HK=["h","hours","hrs","hr"];
+function cleanE(e){
+  if(!e||typeof e!=="object"||!SUBJ[e.s]||typeof e.d!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(e.d))return null;
+  var id=String(e.id==null?"":e.id).replace(/[^\w-]/g,"");
+  var p=e.p==null||e.p===""?0:+e.p,q=e.q==null||e.q===""?0:+e.q;
+  if(!id||!isFinite(p)||!isFinite(q)||p<0||q<0)return null;
+  var o={id:id,d:e.d,s:e.s,p:Math.floor(p),q:Math.floor(q)};
+  Object.keys(e).forEach(function(k){
+    if(k in o||!/^[\w-]{1,30}$/.test(k)||k==="__proto__")return;
+    var v=e[k],t=typeof v;
+    if((t==="number"&&isFinite(v))||t==="boolean"||(t==="string"&&v.length<=200))o[k]=v;
+  });
+  return o;
+}
+function hrs(e){var t=0;HK.forEach(function(k){var v=parseFloat(e[k]);if(isFinite(v)&&v>0)t+=v});return t}
+function fh(x){return (Math.round(x*100)/100)+""}
+function keepRaw(x){return x&&typeof x==="object"&&!Array.isArray(x)}
+function absorb(list,into){
+  var n=[];
+  list.forEach(function(e){var k=cleanE(e);if(k)n.push(k);else if(keepRaw(e)&&into.stash.length<2000)into.stash.push(e)});
+  return n;
+}
+/* turn a stored or backed-up object into a clean state, or null if it is not one */
+function fromRaw(a){
+  if(!keepRaw(a)||!Array.isArray(a.entries))return null;
+  var h={stash:[]};
+  var n=absorb(a.entries,h);
+  if(Array.isArray(a.stash))a.stash.forEach(function(x){if(keepRaw(x)&&h.stash.length<2000)h.stash.push(x)});
+  return {entries:n,stash:h.stash,seeded:a.seeded===true,t:+a.t||0};
+}
+function apply(st){S.entries=st.entries;S.stash=st.stash;S.seeded=st.seeded;S.t=st.t}
+function snapshot(){return {v:1,exam:S.exam,entries:S.entries,stash:S.stash,seeded:S.seeded,t:S.t}}
+
+/* ---------- storage: two copies (localStorage and IndexedDB) ---------- */
+function lsGet(k){try{var r=localStorage.getItem(k);return r?JSON.parse(r):null}catch(e){OK=false;return null}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){OK=false;return false}}
+
+/* safety copies of whatever was stored before this page touched it */
+(function(){
+  try{
+    var raw=localStorage.getItem(KEY);
+    if(raw){
+      if(localStorage.getItem(KEY+"-original")===null)localStorage.setItem(KEY+"-original",raw);
+      var day=KEY+"-snap-"+today();
+      if(localStorage.getItem(day)===null){
+        localStorage.setItem(day,raw);
+        var snaps=[];for(var i=0;i<localStorage.length;i++){var kk=localStorage.key(i);if(kk&&kk.indexOf(KEY+"-snap-")===0)snaps.push(kk)}
+        snaps.sort();while(snaps.length>7)localStorage.removeItem(snaps.shift());
+      }
+    }
+  }catch(e){}
+})();
+
+var dbp=null;
+function idb(){
+  if(dbp)return dbp;
+  dbp=new Promise(function(res,rej){
+    if(!window.indexedDB){rej(new Error("no indexedDB"));return}
+    var r;try{r=indexedDB.open(IDB_NAME,1)}catch(e){rej(e);return}
+    r.onupgradeneeded=function(){if(!r.result.objectStoreNames.contains(IDB_STORE))r.result.createObjectStore(IDB_STORE)};
+    r.onsuccess=function(){var db=r.result;db.onversionchange=function(){db.close();dbp=null};res(db)};
+    r.onerror=function(){rej(r.error)};
+    r.onblocked=function(){rej(new Error("blocked"))};
+  });
+  dbp.catch(function(){idbOK=false;status()});
+  return dbp;
+}
+function idbGet(){
+  return idb().then(function(db){return new Promise(function(res,rej){
+    var q=db.transaction(IDB_STORE,"readonly").objectStore(IDB_STORE).get(IDB_KEY);
+    q.onsuccess=function(){res(q.result||null)};q.onerror=function(){rej(q.error)};
+  })});
+}
+function idbPut(v){
+  return idb().then(function(db){return new Promise(function(res,rej){
+    var tx=db.transaction(IDB_STORE,"readwrite");
+    tx.objectStore(IDB_STORE).put(v,IDB_KEY);
+    tx.oncomplete=function(){res()};tx.onerror=function(){rej(tx.error)};tx.onabort=function(){rej(tx.error)};
+  })}).catch(function(){idbOK=false;status()});
+}
+function save(){
+  S.t=Date.now();
+  var snap=snapshot();
+  lsSet(KEY,snap);
+  idbPut(snap);
+  lastSaved=new Date();
+  diskFlush();
+  status();
+}
+/* ---------- file on disk (only when served by the tracker server) ---------- */
+function mergeIn(st){
+  var have={};S.entries.forEach(function(e){have[e.id]=1});
+  st.entries.forEach(function(e){if(!have[e.id]){have[e.id]=1;S.entries.push(e)}});
+  var seen={};S.stash.forEach(function(x){seen[JSON.stringify(x)]=1});
+  st.stash.forEach(function(x){var k=JSON.stringify(x);if(!seen[k]&&S.stash.length<2000){seen[k]=1;S.stash.push(x)}});
+  S.seeded=S.seeded||st.seeded;
+  save();render();
+}
+function diskFlush(){
+  if(!disk.on)return;
+  if(disk.busy){disk.dirty=true;return}
+  clearTimeout(disk.timer);
+  disk.busy=true;disk.dirty=false;
+  var snap=snapshot();
+  fetch("api/data",{method:"PUT",cache:"no-store",headers:{"Content-Type":"application/json","X-Base-T":String(disk.baseT)},body:JSON.stringify(snap)})
+  .then(function(r){
+    if(r.ok){disk.baseT=snap.t;disk.ok=true;disk.last=new Date();return}
+    if(r.status===409)return r.text().then(function(txt){
+      /* the file changed since we last read it (another window or browser): keep both sets of entries */
+      var st=null;try{st=fromRaw(JSON.parse(txt))}catch(e){}
+      if(!st)throw new Error("unreadable");
+      disk.baseT=st.t;disk.ok=true;mergeIn(st);
+    });
+    throw new Error("HTTP "+r.status);
+  })
+  .catch(function(){disk.ok=false;disk.dirty=true})
+  .then(function(){
+    disk.busy=false;status();
+    if(disk.dirty)disk.timer=setTimeout(diskFlush,disk.ok===false?4000:0);
+  });
+}
+/* when you come back to the page, pick up anything another window saved */
+function diskPull(){
+  if(!disk.on||disk.busy||disk.dirty)return;
+  fetch("api/data",{cache:"no-store"}).then(function(g){
+    if(!g.ok)return;
+    return g.text().then(function(txt){
+      var st=null;try{st=fromRaw(JSON.parse(txt))}catch(e){}
+      if(!st||disk.busy||disk.dirty)return;
+      disk.ok=true;
+      if(st.t>S.t){apply(st);disk.baseT=st.t;lsSet(KEY,snapshot());idbPut(snapshot());render()}
+      status();
+    });
+  }).catch(function(){});
+}
+function askPersist(){
+  try{
+    if(!navigator.storage||!navigator.storage.persist)return;
+    navigator.storage.persisted().then(function(p){
+      if(p){persisted=true;status();return}
+      return navigator.storage.persist().then(function(g){persisted=!!g;status()});
+    }).catch(function(){});
+  }catch(e){}
+}
+function status(){
+  var t;
+  var n1=$("bn1"),n2=$("bn2"),nd=$("bnd");
+  if(n1){n1.hidden=disk.on;n2.hidden=disk.on||CAN_SRV;nd.hidden=!disk.on}
+  if(disk.on){
+    if(disk.ok===false)t="Warning: the tracker server is not running, so your latest changes are only in the browser for now. Start it again with Start Tracker and they will be written to your file automatically.";
+    else t="Saved to a file on your PC and in the browser"+(disk.last?". Last saved "+z2(disk.last.getHours())+":"+z2(disk.last.getMinutes()):"")+".";
+  }
+  else if(!OK&&!idbOK)t="Warning: this browser is blocking storage, so nothing is being kept. Download a backup after every session.";
+  else{
+    t="Saved on this device ("+(OK&&idbOK?"2 copies":"1 copy only")+")"+(persisted?", protected from automatic clean-up":"")
+      +(lastSaved?". Last saved "+z2(lastSaved.getHours())+":"+z2(lastSaved.getMinutes()):"")+".";
+  }
+  $("sav").textContent=t;
+}
+
+/* ---------- entries ---------- */
+function newId(i){return String(Date.now()+(i||0)*1000+Math.floor(Math.random()*1000))}
+function delEntry(id){
+  S.entries=S.entries.filter(function(e){return e.id!==id});
+  save();
+}
+
+/* ---------- display ---------- */
+function render(){
+  var E=S.entries.filter(function(e){return e.p>0||e.q>0||hrs(e)>0}),td=today(),H=0;
+  var left=Math.ceil((pd(S.content)-pd(td))/86400000);if(isNaN(left))left=0;
+  var ex=Math.ceil((pd(S.exam)-pd(td))/86400000);if(isNaN(ex))ex=0;
+  var N=0,Q=0,byDay={},pg={M:0,C:0,P:0},first=null,last=td,sylT=0,rem=0;
+  E.forEach(function(e){
+    N+=e.p;Q+=e.q;pg[e.s]+=e.p;H+=hrs(e);
+    var b=byDay[e.d]||(byDay[e.d]={M:0,C:0,P:0,q:0});
+    b[e.s]+=e.p;b.q+=e.q;
+    if(!first||e.d<first)first=e.d;
+    if(e.d>last)last=e.d;
+  });
+  Object.keys(SUBJ).forEach(function(k){sylT+=SUBJ[k].t;rem+=Math.max(0,SUBJ[k].t-pg[k])});
+  var tot=function(k){var b=byDay[k];return b?b.M+b.C+b.P:0};
+  var act=function(k){var b=byDay[k];return b?b.M+b.C+b.P+b.q>0:false};
+  var perDay=left>0?(Math.ceil(rem/left*10)/10):null;
+  var st=0,cd=pd(td);if(!act(iso(cd)))cd.setDate(cd.getDate()-1);
+  while(act(iso(cd))){st++;cd.setDate(cd.getDate()-1)}
+  $("stats").innerHTML=
+    row(["<b>Days to be totally finished</b>","<b>"+Math.max(0,left)+"</b>"])+
+    row(["Days to exams",Math.max(0,ex)])+
+    row(["<b>Pages needed per day</b>","<b>"+(perDay===null?"-":perDay)+"</b>"])+
+    row(["Pages done today",tot(td)])+
+    row(["<b>Total pages done</b>","<b>"+N+" of "+sylT+"</b>"])+
+    row(["Pages left",rem])+
+    row(["Maths pages done",pg.M])+row(["Chemistry pages done",pg.C])+row(["Physics pages done",pg.P])+
+    row(["Past paper questions done",Q])+(H>0?row(["Hours logged (kept safe)",fh(H)]):"")+
+    row(["Study streak",st+(st===1?" day":" days")]);
+
+  var out="";
+  Object.keys(SUBJ).forEach(function(k){
+    var t=SUBJ[k].t,d=Math.min(pg[k],t),rm=t-d;
+    out+='<div class="p"><b>'+SUBJ[k].n+"</b>: "+d+" of "+t+" pages ("+Math.round(d/t*100)+'%)<div class="bar"><div style="width:'+(d/t*100)+'%"></div></div>'
+      +'<span class="dim">'+rm+" left"+(rm>0&&left>0?", needs "+(Math.ceil(rm/left*10)/10)+" pages a day":"")+"</span></div>";
+  });
+  out+="<div>Total pages left: <b>"+rem+"</b>"+(left>0?" ("+perDay+" a day)":"")+"</div>";
+  $("prog").innerHTML=out;
+
+  var T2="";
+  if(!first){T2='<p class="dim" style="margin:0">No records yet.</p>'}
+  else{
+    var rows=[],cum=0,s=pd(first),e2=pd(last),n=0,sum={M:0,C:0,P:0,q:0};
+    while(s<=e2&&n<800){
+      var k=iso(s),b=byDay[k]||{M:0,C:0,P:0,q:0},t=b.M+b.C+b.P;
+      cum+=t;sum.M+=b.M;sum.C+=b.C;sum.P+=b.P;sum.q+=b.q;
+      rows.push(row([fmt(k),c(b.M),c(b.C),c(b.P),c(t),c(b.q),cum]));
+      s.setDate(s.getDate()+1);n++;
+    }
+    rows.reverse();
+    T2="<table><tr><th>Date</th><th>Maths</th><th>Chem</th><th>Phys</th><th>Total</th><th>Qs</th><th>Running total</th></tr>"
+      +row(["All days",sum.M,sum.C,sum.P,N,sum.q,""],"tot")+rows.join("")+"</table>";
+  }
+  $("tbl").innerHTML=T2;
+
+  var L="";
+  if(!E.length)L='<p class="dim" style="margin:0">No entries yet.</p>';
+  else{
+    L="<table><tr><th>Date</th><th>Subject</th><th>Pages</th><th>Qs</th>"+(H>0?"<th>Hours</th>":"")+"<th></th></tr>";
+    E.slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:(Number(b.id)-Number(a.id))||0}).forEach(function(e){
+      L+=row([fmt(e.d),SUBJ[e.s].n,e.p,e.q].concat(H>0?[hrs(e)>0?fh(hrs(e)):"-"]:[]).concat(['<button data-id="'+e.id+'" aria-label="Delete entry">Delete</button>']));
+    });
+    L+="</table>";
+  }
+  $("log").innerHTML=L;
+  G={byDay:byDay,first:first,N:N,perDay:perDay,left:left,sylT:sylT,rem:rem,td:td};
+  drawChart();
+}
+
+/* ---------- graph: one dot for each day of the week (plain SVG, no libraries) ---------- */
+var NS="http://www.w3.org/2000/svg",G=null,lastW=0,wkBack=0,gclear=function(){};
+var DOW=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+function el(n,a,p){var e=document.createElementNS(NS,n);if(a)Object.keys(a).forEach(function(k){e.setAttribute(k,a[k])});if(p)p.appendChild(e);return e}
+function tx(p,x,y,s,cls,anchor){var t=el("text",{x:x,y:y},p);t.setAttribute("text-anchor",anchor||"start");if(cls)t.setAttribute("class",cls);t.textContent=s;return t}
+function r1(v){return Math.round(v*10)/10}
+function sd(s){var d=pd(s);return d.getDate()+" "+MON[d.getMonth()]}
+function addDays(s,n){var d=pd(s);d.setDate(d.getDate()+n);return iso(d)}
+function dayDiff(a,b){return Math.round((pd(b)-pd(a))/86400000)}
+function monOf(s){return addDays(s,-((pd(s).getDay()+6)%7))}
+function pgs(n){return n+(n===1?" page":" pages")}
+function niceStep(range,target){
+  var raw=Math.max(range,1)/target,p=Math.pow(10,Math.floor(Math.log(raw)/Math.LN10)),f=raw/p;
+  return Math.max(1,(f<=1?1:f<=2?2:f<=5?5:10)*p);
+}
+function yAxis(svg,L,x2,y,yMax,step){
+  for(var v=0;v<=yMax+1e-9;v+=step){
+    var yy=r1(y(v));
+    el("line",{x1:L,x2:x2,y1:yy,y2:yy,"class":v===0?"axis":"grid"},svg);
+    tx(svg,L-6,yy+4,String(v),"","end");
+  }
+}
+function tipHide(){$("tip").hidden=true}
+/* lines[0] is the value (bold), the rest are secondary. Uses textContent only. */
+function tipShow(lines,x,y){
+  var t=$("tip"),cw=$("chart").clientWidth;
+  t.textContent="";
+  var b=document.createElement("b");b.textContent=lines[0];t.appendChild(b);
+  for(var i=1;i<lines.length;i++){var s=document.createElement("span");s.textContent=lines[i];t.appendChild(s)}
+  t.hidden=false;
+  var w=t.offsetWidth,h=t.offsetHeight;
+  t.style.left=Math.max(0,Math.min(cw-w,x-w/2))+"px";
+  t.style.top=Math.max(0,y-h-8)+"px";
+}
+function weekLabel(mon){
+  var sun=addDays(mon,6),a=pd(mon),b=pd(sun);
+  if(a.getFullYear()!==b.getFullYear())return fmt(mon)+" – "+fmt(sun);
+  if(a.getMonth()!==b.getMonth())return sd(mon)+" – "+fmt(sun);
+  return a.getDate()+" – "+fmt(sun);
+}
+
+function drawChart(){
+  var svg=$("gsvg");if(!svg||!G)return;
+  var td=G.td,thisMon=monOf(td);
+  var minBack=G.first?Math.max(0,Math.round(dayDiff(monOf(G.first),thisMon)/7)):0;
+  if(wkBack>minBack)wkBack=minBack;
+  if(wkBack<0)wkBack=0;
+  var mon=addDays(thisMon,-7*wkBack);
+
+  var days=[],tot=0,maxT=0;
+  for(var i=0;i<7;i++){
+    var k=addDays(mon,i),b=G.byDay[k]||{M:0,C:0,P:0,q:0},t=b.M+b.C+b.P,fut=k>td;
+    days.push({k:k,b:b,t:t,fut:fut});
+    if(!fut){tot+=t;if(t>maxT)maxT=t}
+  }
+  $("wl").textContent=weekLabel(mon);
+  $("wp").disabled=wkBack>=minBack;
+  $("wn").disabled=wkBack<=0;
+  $("gcap").textContent=(wkBack===0?"This week":wkBack===1?"Last week":wkBack+" weeks ago")+": "+pgs(tot)+" in total. Tap a dot for details.";
+
+  var W=Math.max(280,Math.floor($("chart").clientWidth)),H=230;
+  lastW=W;gclear=function(){};
+  while(svg.firstChild)svg.removeChild(svg.firstChild);
+  tipHide();
+  svg.setAttribute("width",W);svg.setAttribute("height",H);svg.setAttribute("viewBox","0 0 "+W+" "+H);
+  svg.setAttribute("aria-label","Dot graph of pages done each day, "+weekLabel(mon)+". "+pgs(tot)+" in total. The table below has every value.");
+
+  var L=34,R=10,T=24,B=40,pw=W-L-R,ph=H-T-B,slot=pw/7;
+  var top=Math.max(maxT,4),step=niceStep(top*1.2,4),yMax=Math.ceil(top*1.2/step)*step;
+  function y(v){return T+ph-v/yMax*ph}
+  yAxis(svg,L,W-R,y,yMax,step);
+
+  /* a line joins the days that have happened; the dots are drawn on top of it */
+  var pts=[];
+  days.forEach(function(d,i){if(!d.fut)pts.push(r1(L+slot*(i+.5))+","+r1(y(d.t)))});
+  if(pts.length>1)el("polyline",{points:pts.join(" "),"class":"ln"},svg);
+
+  days.forEach(function(d,i){
+    var cx=r1(L+slot*(i+.5)),dd=pd(d.k);
+    tx(svg,cx,T+ph+16,DOW[i],d.k===td?"st":"","middle");
+    tx(svg,cx,T+ph+30,(i===0||dd.getDate()===1)?dd.getDate()+" "+MON[dd.getMonth()]:String(dd.getDate()),d.k===td?"st":"","middle");
+    if(d.fut)return;
+    d.cx=cx;
+    d.dot=el("circle",{cx:cx,cy:r1(y(d.t)),r:d.t>0?6:5,"class":d.t>0?"pt":"pt0"},svg);
+    if(d.t>0)tx(svg,cx,r1(y(d.t)-13),String(d.t),"st halo","middle");
+  });
+
+  var live=days.filter(function(d){return !d.fut});
+  function hot(d){live.forEach(function(e){e.dot.setAttribute("r",(e.t>0?6:5)+(e===d?2:0))})}
+  function clear(){hot(null);tipHide()}
+  gclear=clear;
+  days.forEach(function(d,i){
+    var r=el("rect",{x:r1(L+slot*i),y:T-8,width:r1(slot),height:ph+8+B-4,"class":"hit"},svg);
+    if(d.fut)return;
+    r.setAttribute("tabindex","0");
+    r.setAttribute("aria-label",DOW[i]+" "+fmt(d.k)+": "+pgs(d.t));
+    function on(){
+      hot(d);
+      var lines=[pgs(d.t),DOW[i]+" "+fmt(d.k)];
+      Object.keys(SUBJ).forEach(function(s){if(d.b[s]>0)lines.push(SUBJ[s].n+" "+d.b[s])});
+      if(d.b.q>0)lines.push("Past paper questions "+d.b.q);
+      tipShow(lines,d.cx,y(d.t)-8);
+    }
+    ["pointerenter","pointermove","pointerdown","focus"].forEach(function(e){r.addEventListener(e,on)});
+    r.addEventListener("pointerleave",function(ev){if(ev.pointerType!=="touch")clear()});
+    r.addEventListener("blur",clear);
+  });
+}
+
+/* ---------- events ---------- */
+$("examdate").innerHTML="Totally finished by <b>"+fmt(S.content)+"</b>. That leaves "+Math.round((pd(S.exam)-pd(S.content))/86400000)+" days before the exams for strategy and past papers.<br>Exams start on <b>"+fmt(S.exam)+"</b>. Both dates are fixed.";
+
+$("wp").addEventListener("click",function(){wkBack++;drawChart()});
+$("wn").addEventListener("click",function(){wkBack--;drawChart()});
+/* redraw when the width changes (rotating a phone, resizing a window) */
+try{new ResizeObserver(function(){if(Math.floor($("chart").clientWidth)!==lastW)drawChart()}).observe($("chart"))}
+catch(e){window.addEventListener("resize",function(){if(Math.floor($("chart").clientWidth)!==lastW)drawChart()})}
+/* on a touchscreen the readout stays until you tap somewhere else */
+document.addEventListener("pointerdown",function(ev){if(!$("chart").contains(ev.target))gclear()});
+
+$("add").addEventListener("click",function(){
+  var d=today(),m=$("msg"),items=[];
+  if(!ready){m.textContent="Still loading your records. Try again in a moment.";return}
+  Object.keys(SUBJ).forEach(function(k,i){
+    var p=Math.floor(num($("p_"+k).value)),q=Math.floor(num($("q_"+k).value));
+    if(p||q)items.push({id:newId(i),d:d,s:k,p:p,q:q});
+  });
+  if(!items.length){m.textContent="Enter pages or questions for at least one subject.";return}
+  items.forEach(function(e){S.entries.push(e)});
+  save();
+  render();
+  askPersist();
+  Object.keys(SUBJ).forEach(function(k){$("p_"+k).value="";$("q_"+k).value=""});
+  m.textContent=items.length+(items.length===1?" entry":" entries")+" recorded for "+fmt(d)+".";
+});
+
+var pend=null,tm=null;
+$("log").addEventListener("click",function(ev){
+  var b=ev.target.closest("button");if(!b)return;
+  if(!ready)return;
+  var id=b.getAttribute("data-id");
+  if(pend===id){pend=null;delEntry(id);render();return}
+  pend=id;b.textContent="Sure?";clearTimeout(tm);
+  tm=setTimeout(function(){pend=null;render()},3000);
+});
+
+function backupText(){
+  return JSON.stringify({app:"alevel-tracker",v:1,saved:new Date().toISOString(),entries:S.entries,stash:S.stash});
+}
+$("bshow").addEventListener("click",function(){
+  var ta=$("bk");
+  ta.value=backupText();
+  ta.focus();ta.select();
+  var m=$("bmsg");m.textContent="Backup shown. Copy all of the text and keep it somewhere safe.";
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(ta.value).then(function(){m.textContent="Backup shown and copied. Paste it somewhere safe."},function(){})}}catch(e){}
+});
+$("bdl").addEventListener("click",function(){
+  var m=$("bmsg");
+  try{
+    var blob=new Blob([backupText()],{type:"application/json"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download="alevel-tracker-backup-"+today()+".json";
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
+    m.textContent="Backup file created with "+S.entries.length+" entries. Keep it somewhere safe.";
+  }catch(e){m.textContent="Could not create a file here. Use Show backup as text instead."}
+});
+function restoreText(raw){
+  var m=$("bmsg"),data;
+  if(!ready){m.textContent="Still loading your records. Try again in a moment.";return}
+  raw=(raw||"").trim();
+  if(!raw){m.textContent="Paste your backup text into the box first.";return}
+  try{data=JSON.parse(raw)}catch(e){m.textContent="That is not a valid backup.";return}
+  if(!data||!Array.isArray(data.entries)){m.textContent="That is not a valid backup.";return}
+  var have={},added=0,skipped=0;
+  S.entries.forEach(function(e){have[e.id]=1});
+  data.entries.forEach(function(x){
+    var k=cleanE(x);
+    if(!k){if(keepRaw(x)&&S.stash.length<2000){S.stash.push(x)}skipped++;return}
+    if(have[k.id])return;
+    have[k.id]=1;S.entries.push(k);added++;
+  });
+  if(Array.isArray(data.stash))data.stash.forEach(function(x){if(keepRaw(x)&&S.stash.length<2000&&JSON.stringify(S.stash).indexOf(JSON.stringify(x))<0)S.stash.push(x)});
+  save();
+  render();
+  m.textContent="Restored "+added+" "+(added===1?"entry":"entries")+(skipped?", "+skipped+" could not be read but were kept safely":"")+". Entries you already have were left alone.";
+}
+$("brest").addEventListener("click",function(){restoreText($("bk").value)});
+$("bfbtn").addEventListener("click",function(){$("bfile").click()});
+$("bfile").addEventListener("change",function(){
+  var f=this.files&&this.files[0],inp=this;if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){restoreText(String(r.result))};
+  r.onerror=function(){$("bmsg").textContent="Could not read that file."};
+  r.readAsText(f);inp.value="";
+});
+
+/* another tab or window changed the records */
+window.addEventListener("storage",function(ev){
+  if(ev.key!==KEY)return;
+  var a=fromRaw(lsGet(KEY));
+  if(a){apply(a);render()}
+});
+/* keep "today" correct if the page stays open past midnight */
+document.addEventListener("visibilitychange",function(){if(!document.hidden){render();diskPull()}});
+
+/* ---------- start up ---------- */
+function seedIfEmpty(){
+  var k=[];SEED.forEach(function(e){var x=cleanE(e);if(x)k.push(x)});
+  S.entries=k;S.stash=[];S.seeded=true;save();
+}
+var fromLS=fromRaw(lsGet(KEY));
+if(fromLS)apply(fromLS);
+var bootDone=false,idbSt=null,idbDone=false,srvSt=null,srvMode="off",srvDone=!CAN_SRV,srvCorrupt=false;
+
+/* ask the tracker server: "off" = no tracker server here, "on" = it answered, "down" = a localhost page whose server did not answer */
+function probe(){
+  return fetch("api/ping",{cache:"no-store"}).then(function(r){
+    return r.text().then(function(t){
+      if(t.trim()!=="a-level-tracker")return {mode:"off"};
+      return fetch("api/data",{cache:"no-store"}).then(function(g){
+        if(g.status===404)return {mode:"on",st:null};
+        if(!g.ok)throw new Error("HTTP "+g.status);
+        return g.text().then(function(txt){
+          var st=null;try{st=fromRaw(JSON.parse(txt))}catch(e){}
+          return st?{mode:"on",st:st}:{mode:"on",st:null,corrupt:true};
+        });
+      });
+    });
+  }).catch(function(){return {mode:"down"}});
+}
+function afterProbe(p){srvMode=p.mode;srvSt=p.st||null;srvCorrupt=!!p.corrupt;srvDone=true;finishBoot()}
+
+function finishBoot(){
+  if(bootDone||!idbDone||!srvDone)return;
+  var best=null;
+  [[srvSt],[fromLS],[idbSt]].forEach(function(c){if(c[0]&&(!best||c[0].t>best[0].t))best=c});
+  /* never invent records while the real ones might be sitting in a file we could not reach or read */
+  if(srvMode==="down"&&!best){
+    $("sav").textContent="Waiting for the tracker server. Open this page with Start Tracker and keep its window open.";
+    setTimeout(function(){probe().then(afterProbe)},3000);return;
+  }
+  if(srvCorrupt&&!best){
+    $("sav").textContent="Your progress file could not be read, so nothing was changed. Copy a recent file from the data\\backups folder over data\\tracker-data.json.";
+    return;
+  }
+  bootDone=true;
+  if(srvMode!=="off"){disk.on=true;disk.baseT=srvSt?srvSt.t:0;if(srvMode==="down")disk.ok=false}
+  if(best){
+    apply(best[0]);lsSet(KEY,snapshot());
+    if(!idbSt||idbSt.t<S.t)idbPut(snapshot());
+  }else seedIfEmpty();
+  if(disk.on&&(!srvSt||srvSt.t<S.t))diskFlush();
+  ready=true;
+  render();status();
+}
+status();render();
+if(CAN_SRV)probe().then(afterProbe);
+idbGet().then(function(r){
+  var st=fromRaw(r);
+  if(bootDone){
+    /* late answer from IndexedDB: add anything we do not already have, never remove */
+    if(st){var have={};S.entries.forEach(function(e){have[e.id]=1});var add=0;
+      st.entries.forEach(function(e){if(!have[e.id]){S.entries.push(e);add++}});
+      if(add){save();render()}}
+    return;
+  }
+  idbSt=st;idbDone=true;finishBoot();
+},function(){idbDone=true;finishBoot()});
+setTimeout(function(){if(!idbDone){idbDone=true;finishBoot()}},3000);
+try{if(navigator.storage&&navigator.storage.persisted)navigator.storage.persisted().then(function(p){persisted=!!p;status()},function(){})}catch(e){}
+
+/* offline support is only for the website version; the PC version is served by its own server */
+if(!CAN_SRV&&"serviceWorker" in navigator&&location.protocol==="https:"){
+  window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});
+}
+})();
+</script>
+</body>
+</html>
