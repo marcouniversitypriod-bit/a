@@ -338,6 +338,7 @@ function render(){
   $("stats").innerHTML=
     row(["<b>Days to be totally finished</b>","<b>"+Math.max(0,left)+"</b>"])+
     row(["Days to exams",Math.max(0,ex)])+
+    row(["Days passed"+(first?" since "+sd(first):""),first?Math.max(0,dayDiff(first,td)):0])+
     row(["<b>Pages needed per day</b>","<b>"+(perDay===null?"-":perDay)+"</b>"])+
     row(["Pages done today",tot(td)])+
     row(["<b>Total pages done</b>","<b>"+N+" of "+sylT+"</b>"])+
